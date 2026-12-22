@@ -1,71 +1,171 @@
-# AWS Cloud Operations & Incident Response Monitoring
+# AWS Cloud Operations & Automated Incident Response System
 
 ## Project Overview
-This project demonstrates an AWS cloud operations monitoring and incident notification setup. It uses AWS services to collect management events, monitor EC2 metrics, and deliver incident notifications.
+
+This project demonstrates an AWS cloud operations monitoring and incident notification system. It focuses on monitoring EC2 instance activity, collecting AWS management events, configuring CPU alarms, and delivering incident notifications through email.
+
+The project uses AWS monitoring, logging, and notification services to demonstrate how cloud administrators can observe infrastructure activity and investigate operational events.
+
+## Project Architecture
+
+![AWS Cloud Operations Architecture](AWS%20Cloud%20Operations%20Architecture.png)
+
+### Architecture Flows
+
+**1. EC2 Incident Detection**
+
+EC2 Instance → Amazon EventBridge → Amazon SNS → Email Notification
+
+**2. CPU Monitoring**
+
+Amazon CloudWatch → CPU Alarm → Amazon SNS → Email Notification
+
+**3. Audit and Logging**
+
+AWS CloudTrail → Amazon S3
 
 ## AWS Services Used
-- Amazon S3 – Stores CloudTrail logs, the incident report, and project evidence.
-- AWS CloudTrail – Records AWS account management activity.
-- Amazon CloudWatch – Monitors EC2 CPU utilization through an alarm.
-- Amazon SNS – Sends email notifications.
-- Amazon EventBridge – Matches EC2 instance state-change events and routes them to SNS.
-- Amazon EC2 – Used for the server monitoring demonstration.
-- AWS CloudShell – Used to prepare the incident report and inspect project information.
 
-## Architecture
+| AWS Service | Purpose |
+|---|---|
+| Amazon EC2 | Demonstrated server monitoring and instance state changes |
+| Amazon S3 | Stored CloudTrail logs and incident evidence |
+| AWS CloudTrail | Recorded AWS management events and API activity |
+| Amazon CloudWatch | Monitored EC2 CPU utilization and configured an alarm |
+| Amazon SNS | Delivered email notifications |
+| Amazon EventBridge | Detected EC2 stopped-state events and routed notifications |
+| AWS CloudShell | Created and uploaded the incident report |
 
-EC2 state-change events → EventBridge → SNS → Email
+## Implementation Details
 
-AWS account management events → CloudTrail → S3
+### 1. Amazon S3 Configuration
 
-EC2 CPU metrics → CloudWatch Alarm → SNS → Email
+- Created a private S3 bucket named `cloud-ops-incident-arpita-2026`.
+- Selected the Mumbai AWS Region (`ap-south-1`).
+- Enabled all four Block Public Access settings.
+- Used default SSE-S3 encryption.
+- Stored CloudTrail logs and incident report evidence in the bucket.
 
-## Implementation
+### 2. AWS CloudTrail Configuration
 
-1. Created a private S3 bucket named `cloud-ops-incident-arpita-2026` in the Mumbai region (`ap-south-1`).
-2. Enabled all S3 Block Public Access settings and used default SSE-S3 encryption.
-3. Configured CloudTrail management-event logging and stored its log files in S3.
-4. Launched an Amazon Linux EC2 instance for a monitoring demonstration and verified its status checks and metrics. The instance was later terminated during cleanup.
-5. Created a CloudWatch CPU utilization alarm named `High-CPU-Utilization-Alert`, with an Average statistic, a 5-minute period, and a threshold greater than 70%.
-6. Created an SNS topic named `cloud-ops-incident-alerts` and confirmed the email subscription.
-7. Verified direct SNS email delivery with a test message.
-8. Created an EventBridge rule named `cloud-ops-ec2-stop-detection` to match EC2 instance state-change events where the state is `stopped`, with the SNS topic as its target.
-9. Verified EventBridge-to-SNS-to-email delivery using a separate custom test event and temporary test rule.
-10. Prepared an incident report and uploaded it, along with project evidence screenshots, to the S3 `incident-reports` folder.
+- Created a management event trail named `cloud-ops-monitoring-trail`.
+- Configured the S3 bucket as the log destination.
+- Enabled log file validation.
+- Selected management events.
+- Verified recorded AWS management events, including EC2 instance operations.
 
-## Incident Investigation
+CloudTrail Event History was used to investigate the EC2 `StopInstances` event.
 
-CloudTrail recorded a `StopInstances` management event for the demonstration EC2 instance. The event showed a transition from `running` to `stopping`.
+### 3. Amazon EC2 Monitoring Demonstration
 
-The event was recorded successfully. Its presence alone does not establish that the stop was unauthorized or malicious.
+- Created an EC2 instance named `cloud-ops-monitoring-server`.
+- Used Amazon Linux 2023.
+- Demonstrated instance monitoring and CPU metric collection.
+- Verified the instance status checks.
+- Later terminated the instance during project cleanup.
 
-## Test Results
+No additional EC2 instance was retained after the demonstration.
+
+### 4. Amazon CloudWatch Alarm
+
+Configured an alarm named `High-CPU-Utilization-Alert`.
+
+**Alarm configuration:**
+
+- Metric: CPUUtilization
+- Statistic: Average
+- Period: 5 minutes
+- Threshold: Greater than 70%
+- Datapoints to alarm: 1 out of 1
+- Missing data treatment: Treat as missing
+- Notification action: Amazon SNS topic `cloud-ops-incident-alerts`
+
+The alarm was configured successfully. A real CPU threshold breach and transition to the ALARM state were not tested.
+
+### 5. Amazon SNS Email Notifications
+
+- Created an SNS Standard topic named `cloud-ops-incident-alerts`.
+- Added an email subscription.
+- Confirmed the email subscription.
+- Published a manual test message.
+- Verified that the test notification arrived in the email inbox.
+
+### 6. Amazon EventBridge Configuration
+
+Created an enabled EventBridge rule named `cloud-ops-ec2-stop-detection`.
+
+**Event configuration:**
+
+- Event bus: Default
+- Event source: `aws.ec2`
+- Detail type: `EC2 Instance State-change Notification`
+- Instance state: `stopped`
+- Target: SNS topic `cloud-ops-incident-alerts`
+
+A separate temporary custom EventBridge test rule was also configured to test the notification path.
+
+A custom test event was sent successfully, and its notification was received through SNS email delivery.
+
+The actual EC2 stopped-state event notification from the main rule was not verified.
+
+### 7. Incident Report and Evidence
+
+- Created `incident-report.txt` using AWS CloudShell.
+- Uploaded the report to the S3 bucket under `incident-reports/`.
+- Uploaded project evidence screenshots to the S3 bucket.
+- Created this Markdown incident report for GitHub documentation.
+- Added project screenshots and the architecture image to this repository.
+
+## Testing and Verification Results
 
 | Test | Result |
 |---|---|
-| CloudTrail management-event recording | Successful |
+| CloudTrail management event recording | Successful |
+| EC2 StopInstances event investigation | Successful |
 | SNS email subscription confirmation | Successful |
-| Direct SNS test email | Successful |
+| Manual SNS email notification | Successful |
 | Custom EventBridge-to-SNS email test | Successful |
-| Main EC2 stop-detection rule configuration | Successful |
-| Actual notification from the main EC2 stop rule | Not verified |
-| CloudWatch CPU alarm reaching ALARM state | Not verified |
+| Main EC2 stopped-state rule configuration | Successful |
+| Actual notification from main EC2 rule | Not verified |
+| CloudWatch CPU alarm configuration | Successful |
+| Actual CPU alarm trigger | Not verified |
 
-## Findings and Limitations
+## Incident Investigation
 
-- The main EC2 stop-detection rule was configured, but an actual notification from that rule was not verified.
-- The CloudWatch alarm later showed `Insufficient data` after EC2 cleanup.
-- No automated remediation or recovery action was configured or performed.
-- The EC2 instance was terminated during project cleanup.
+CloudTrail Event History recorded an EC2 `StopInstances` event.
+
+**Observed details:**
+
+- Event: `StopInstances`
+- AWS Region: `ap-south-1`
+- Instance ID: `i-0314bcf67fae4fedd`
+- Previous state: Running
+- Recorded new state: Stopping
+- Event source: `ec2.amazonaws.com`
+
+The event showed an assumed role identity. The available event details did not conclusively establish the individual responsible or the reason for the operation.
+
+The event was investigated through CloudTrail. No claim of malicious activity was made.
+
+## Limitations
+
+- The main EC2 stopped-state EventBridge rule was configured, but its actual notification delivery was not verified using a matching EC2 event after rule creation.
+- The CloudWatch CPU alarm was configured, but a real CPU threshold breach was not tested.
+- The alarm later showed Insufficient data after the EC2 instance was terminated.
+- No automated remediation or instance recovery was implemented.
+- The custom EventBridge test verified the EventBridge-to-SNS-to-email delivery path, not the complete main EC2 incident detection path.
 
 ## Conclusion
 
-This project demonstrates AWS monitoring configuration, CloudTrail event recording, SNS email delivery, and custom EventBridge notification testing. The main EC2 stop-rule notification and CPU alarm triggering remain unverified.
+This project provided practical experience with AWS cloud operations, infrastructure monitoring, audit logging, event detection, and email notification configuration.
 
-## Evidence
+It demonstrated how CloudTrail, CloudWatch, EventBridge, SNS, EC2, and S3 can work together to support cloud monitoring and incident investigation.
 
-Screenshots and the incident report are stored in the Amazon S3 bucket under:
+The project also provided hands-on experience investigating AWS management events, configuring monitoring alerts, testing notification delivery, and documenting operational findings.
 
-`incident-reports/`
+## Repository Contents
 
-**AWS Region:** Asia Pacific (Mumbai) – `ap-south-1`
+- `README.md` – Project overview and implementation documentation.
+- `incident-report.md` – Incident investigation and findings.
+- `AWS Cloud Operations Architecture.png` – Project architecture diagram.
+- `Screenshot*.png` – AWS configuration and testing evidence.
